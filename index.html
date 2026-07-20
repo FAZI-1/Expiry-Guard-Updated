@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f766e" />
+  <title>ExpiryGuard</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    :root{
+      --bg:#f6f8fb; --card:#fff; --text:#172033; --muted:#6b7280;
+      --primary:#0f766e; --primary2:#115e59; --border:#e5e7eb;
+      --green:#16a34a; --orange:#f59e0b; --red:#dc2626; --dark:#374151;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,Arial,sans-serif;background:var(--bg);color:var(--text)}
+    .app{max-width:720px;margin:auto;min-height:100vh;padding-bottom:92px}
+    header{position:sticky;top:0;z-index:10;background:linear-gradient(135deg,var(--primary),var(--primary2));color:white;padding:18px 16px 20px;border-radius:0 0 22px 22px;box-shadow:0 5px 20px #0002}
+    header h1{margin:0;font-size:24px}.sub{font-size:13px;opacity:.9;margin-top:5px}
+    .toolbar{display:flex;gap:8px;margin-top:14px}
+    input,select,textarea,button{font:inherit}
+    .search{flex:1;border:0;border-radius:12px;padding:12px 14px;outline:none}
+    main{padding:14px}
+    .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:-5px}
+    .stat,.card,.panel{background:var(--card);border:1px solid var(--border);border-radius:16px;box-shadow:0 3px 12px #0000000b}
+    .stat{padding:14px}.stat .num{font-size:24px;font-weight:700}.stat small{color:var(--muted)}
+    .section-title{display:flex;justify-content:space-between;align-items:center;margin:18px 2px 10px}
+    .section-title h2{font-size:18px;margin:0}
+    .quick{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+    .qbtn{border:0;border-radius:15px;padding:16px;background:white;box-shadow:0 3px 12px #0000000b;font-weight:700;color:var(--text)}
+    .qbtn.primary{background:var(--primary);color:white}
+    .list{display:grid;gap:10px}
+    .card{padding:14px;position:relative;overflow:hidden}
+    .stripe{position:absolute;left:0;top:0;bottom:0;width:7px}
+    .card-top{display:flex;justify-content:space-between;gap:10px}
+    .name{font-weight:700;font-size:17px}.badge{padding:5px 9px;border-radius:999px;color:#fff;font-size:12px;white-space:nowrap}
+    .meta{margin-top:8px;color:var(--muted);font-size:13px;line-height:1.8}
+    .row{display:flex;justify-content:space-between;gap:8px;margin-top:10px}
+    .qty{font-size:20px;font-weight:700}
+    .actions{display:flex;gap:7px;margin-top:12px}
+    .btn{border:1px solid var(--border);background:#fff;border-radius:10px;padding:9px 12px;font-weight:700}
+    .btn.fill{background:var(--primary);color:#fff;border-color:var(--primary)}
+    .btn.danger{color:var(--red)}
+    nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);max-width:720px;width:100%;display:grid;grid-template-columns:repeat(4,1fr);background:#fff;border-top:1px solid var(--border);padding:8px 8px calc(8px + env(safe-area-inset-bottom));z-index:20}
+    nav button{border:0;background:none;padding:8px 2px;color:var(--muted);font-size:12px}nav button.active{color:var(--primary);font-weight:700}
+    .modal{display:none;position:fixed;inset:0;background:#0008;z-index:50;padding:18px;align-items:flex-end;justify-content:center}
+    .modal.show{display:flex}.sheet{width:min(720px,100%);max-height:92vh;overflow:auto;background:#fff;border-radius:22px 22px 0 0;padding:18px}
+    .sheet h3{margin:0 0 14px}.field{margin-bottom:12px}.field label{display:block;font-size:13px;font-weight:700;margin-bottom:6px}
+    .field input,.field select,.field textarea{width:100%;padding:12px;border:1px solid var(--border);border-radius:11px;outline:none}
+    .modal-actions{display:flex;gap:8px;position:sticky;bottom:0;background:#fff;padding-top:10px}
+    .modal-actions button{flex:1}
+    .empty{text-align:center;color:var(--muted);padding:30px 10px}
+    .alert{background:#fff7ed;border:1px solid #fed7aa;padding:12px;border-radius:12px;margin-bottom:10px}
+    .recommend{background:#eff6ff;border:1px solid #bfdbfe;padding:12px;border-radius:12px;margin-bottom:10px}
+    .hidden{display:none!important}
+    @media(min-width:600px){.stats{grid-template-columns:repeat(4,1fr)}.quick{grid-template-columns:repeat(4,1fr)}}
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>ExpiryGuard</h1>
+    <div class="sub">High-Cost Medication Expiry Management</div>
+    <div class="toolbar"><input id="search" class="search" placeholder="Search by medicine name or batch number"></div>
+  </header>
+
+  <main>
+    <section id="homeView">
+      <div class="stats">
+        <div class="stat"><div class="num" id="totalCount">0</div><small>Total Batches</small></div>
+        <div class="stat"><div class="num" id="greenCount">0</div><small>Safe</small></div>
+        <div class="stat"><div class="num" id="orangeCount">0</div><small>Priority</small></div>
+        <div class="stat"><div class="num" id="redCount">0</div><small>Critical / Expired</small></div>
+      </div>
+
+      <div class="section-title"><h2>Quick Actions</h2></div>
+      <div class="quick">
+        <button class="qbtn primary" onclick="openAdd()">➕ Add Medicine</button>
+        <button class="qbtn" onclick="openSupply()">📦 Add Stock</button>
+        <button class="qbtn" onclick="openDispense()">➖ Dispense</button>
+        <button class="qbtn" onclick="showView('alerts')">🔔 Alerts</button>
+      </div>
+
+      <div class="section-title"><h2>Medicines</h2><small id="totalValue"></small></div>
+      <div id="medicineList" class="list"></div>
+    </section>
+
+    <section id="alertsView" class="hidden">
+      <div class="section-title"><h2>Alerts</h2></div>
+      <div id="alertsList"></div>
+    </section>
+
+    <section id="recsView" class="hidden">
+      <div class="section-title"><h2>Recommendations</h2></div>
+      <div id="recsList"></div>
+    </section>
+
+    <section id="historyView" class="hidden">
+      <div class="section-title"><h2>Activity Log</h2></div>
+      <div id="historyList" class="list"></div>
+    </section>
+  </main>
+
+  <nav>
+    <button class="active" onclick="showView('home',this)">🏠<br>Home</button>
+    <button onclick="showView('alerts',this)">🔔<br>Alerts</button>
+    <button onclick="showView('recs',this)">💡<br>Recommendations</button>
+    <button onclick="showView('history',this)">🕘<br>History</button>
+  </nav>
+</div>
+
+<div id="modal" class="modal" onclick="if(event.target===this)closeModal()">
+  <div class="sheet">
+    <h3 id="modalTitle"></h3>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<script>
+const KEY='expiryguard_v1_data';
+const HKEY='expiryguard_v1_history';
+let data=JSON.parse(localStorage.getItem(KEY)||'[]');
+let history=JSON.parse(localStorage.getItem(HKEY)||'[]');
+
+function save(){localStorage.setItem(KEY,JSON.stringify(data));localStorage.setItem(HKEY,JSON.stringify(history));render();}
+function log(action,details){history.unshift({time:new Date().toISOString(),action,details});}
+function daysLeft(date){return Math.ceil((new Date(date+'T23:59:59')-new Date())/86400000);}
+function statusOf(date){
+  const d=daysLeft(date);
+  if(d<0)return {key:'expired',label:'Expired',color:'#374151'};
+  if(d<=90)return {key:'red',label:'Critical',color:'#dc2626'};
+  if(d<=180)return {key:'orange',label:'Priority',color:'#f59e0b'};
+  return {key:'green',label:'Safe',color:'#16a34a'};
+}
+function money(n){return Number(n||0).toLocaleString('en-SA',{maximumFractionDigits:2})+' SAR';}
+function esc(s){return String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));}
+function fmtDate(s){try{return new Date(s).toLocaleDateString('en-GB')}catch{return s}}
+
+function render(){
+  const q=document.getElementById('search').value.trim().toLowerCase();
+  const filtered=data.filter(x=>(x.name+' '+x.batch).toLowerCase().includes(q));
+  const list=document.getElementById('medicineList');
+  list.innerHTML=filtered.length?filtered.map((x,i)=>{
+    const st=statusOf(x.expiry),d=daysLeft(x.expiry),idx=data.indexOf(x);
+    const remain=d<0?`Expired منذ ${Math.abs(d)} يوم`:`${d} days remaining`;
+    return `<article class="card">
+      <span class="stripe" style="background:${st.color}"></span>
+      <div class="card-top"><div class="name">${esc(x.name)}</div><span class="badge" style="background:${st.color}">${st.label}</span></div>
+      <div class="meta">Batch: ${esc(x.batch)}<br>Expiry: ${fmtDate(x.expiry)}<br>${remain}</div>
+      <div class="row"><span>Quantity: <b class="qty">${x.qty}</b></span><span>Value: <b>${money(x.qty*x.price)}</b></span></div>
+      <div class="actions">
+        <button class="btn fill" onclick="openSupply(${idx})">Add</button>
+        <button class="btn danger" onclick="openDispense(${idx})">Dispense</button>
+        <button class="btn" onclick="openDetails(${idx})">Details</button>
+      </div>
+    </article>`;
+  }).join(''):`<div class="empty">No medicines added yet</div>`;
+
+  const stats=data.map(x=>statusOf(x.expiry).key);
+  totalCount.textContent=data.length;
+  greenCount.textContent=stats.filter(x=>x==='green').length;
+  orangeCount.textContent=stats.filter(x=>x==='orange').length;
+  redCount.textContent=stats.filter(x=>x==='red'||x==='expired').length;
+  totalValue.textContent='Inventory value: '+money(data.reduce((s,x)=>s+x.qty*x.price,0));
+  renderAlerts();renderRecs();renderHistory();
+}
+
+function showView(name,btn){
+  ['home','alerts','recs','history'].forEach(v=>document.getElementById(v+'View').classList.toggle('hidden',v!==name));
+  document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+  if(btn)btn.classList.add('active');
+}
+function openModal(title,body){modalTitle.textContent=title;modalBody.innerHTML=body;modal.classList.add('show');}
+function closeModal(){modal.classList.remove('show')}
+
+function openAdd(){
+ openModal('Add دواء',`
+  <div class="field"><label>Medicine Name</label><input id="fName"></div>
+  <div class="field"><label>Batch / Lot Number</label><input id="fBatch"></div>
+  <div class="field"><label>Expiry Date</label><input id="fExpiry" type="date"></div>
+  <div class="field"><label>Quantity</label><input id="fQty" type="number" min="0" value="1"></div>
+  <div class="field"><label>Unit Price</label><input id="fPrice" type="number" min="0" step="0.01"></div>
+  <div class="field"><label>Location</label><input id="fLocation" placeholder="Example: Refrigerator 1"></div>
+  <div class="field"><label>Notes</label><textarea id="fNotes"></textarea></div>
+  <div class="modal-actions"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn fill" onclick="addMedicine()">Save</button></div>`);
+}
+function addMedicine(){
+ const x={name:fName.value.trim(),batch:fBatch.value.trim(),expiry:fExpiry.value,qty:+fQty.value,price:+fPrice.value||0,location:fLocation.value.trim(),notes:fNotes.value.trim()};
+ if(!x.name||!x.batch||!x.expiry||x.qty<0)return alert('Please complete the required fields');
+ if(data.some(y=>y.name===x.name&&y.batch===x.batch&&y.expiry===x.expiry))return alert('This batch already exists');
+ data.unshift(x);log('Add دواء',`${x.name} - ${x.qty} units`);closeModal();save();
+}
+function selector(selected=''){
+ return `<div class="field"><label>Select Medicine / Batch</label><select id="fIndex">${data.map((x,i)=>`<option value="${i}" ${String(i)===String(selected)?'selected':''}>${esc(x.name)} — ${esc(x.batch)} — Quantity ${x.qty}</option>`).join('')}</select></div>`;
+}
+function openSupply(i=''){
+ if(!data.length)return alert('Add a medicine first');
+ openModal('Add توريد',`${selector(i)}
+ <div class="field"><label>Quantity المضافة</label><input id="fAmount" type="number" min="1" value="1"></div>
+ <div class="modal-actions"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn fill" onclick="supply()">Save</button></div>`);
+}
+function supply(){
+ const i=+fIndex.value,a=+fAmount.value;if(a<=0)return alert('Enter a valid quantity');
+ data[i].qty+=a;log('Add توريد',`${data[i].name}: +${a}`);closeModal();save();
+}
+function openDispense(i=''){
+ if(!data.length)return alert('No medicines available');
+ openModal('تسجيل Dispense',`${selector(i)}
+ <div class="field"><label>Quantity المصروفة</label><input id="fAmount" type="number" min="1" value="1"></div>
+ <div class="field"><label>Reason or Department (optional)</label><input id="fReason"></div>
+ <div class="modal-actions"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn fill" onclick="dispense()">Save</button></div>`);
+}
+function dispense(){
+ const i=+fIndex.value,a=+fAmount.value;if(a<=0||a>data[i].qty)return alert('Quantity غير صحيحة أو أكبر من المتاح');
+ data[i].qty-=a;log('Dispense دواء',`${data[i].name}: -${a}${fReason.value?' — '+fReason.value:''}`);closeModal();save();
+}
+function openDetails(i){
+ const x=data[i],st=statusOf(x.expiry);
+ openModal('Details الدواء',`
+  <div class="panel" style="padding:14px;border-left:7px solid ${st.color}">
+   <b style="font-size:20px">${esc(x.name)}</b>
+   <div class="meta">Batch: ${esc(x.batch)}<br>Expiry: ${fmtDate(x.expiry)}<br>Quantity: ${x.qty}<br>Unit Price: ${money(x.price)}<br>Value: ${money(x.qty*x.price)}<br>Location: ${esc(x.location||'-')}<br>الNotes: ${esc(x.notes||'-')}</div>
+  </div>
+  <div class="modal-actions"><button class="btn" onclick="closeModal()">Close</button></div>`);
+}
+function renderAlerts(){
+ const arr=data.filter(x=>daysLeft(x.expiry)<=180).sort((a,b)=>new Date(a.expiry)-new Date(b.expiry));
+ alertsList.innerHTML=arr.length?arr.map(x=>{const d=daysLeft(x.expiry);return `<div class="alert"><b>${esc(x.name)}</b><br>Batch: ${esc(x.batch)} — Quantity: ${x.qty}<br>${d<0?'Expired منذ '+Math.abs(d)+' يوم':'متبقي '+d+' يوم'}</div>`}).join(''):`<div class="empty">No current alerts</div>`;
+}
+function recommendation(x){
+ const d=daysLeft(x.expiry);
+ if(d<0)return 'Quarantine the medicine and follow the approved return or disposal policy.';
+ if(d<=90)return 'أولوية عاجلة للDispense، وإيقاف أي طلبية جديدة لنفس الدفعة.';
+ if(d<=180)return 'أعطِ الدواء أولوية في الDispense وتحقق من إمكانية نقله أو استبداله.';
+ return 'Routine monitoring only.';
+}
+function renderRecs(){
+ const arr=[...data].sort((a,b)=>new Date(a.expiry)-new Date(b.expiry));
+ recsList.innerHTML=arr.length?arr.map(x=>`<div class="recommend"><b>${esc(x.name)}</b><br>${recommendation(x)}</div>`).join(''):`<div class="empty">No recommendations</div>`;
+}
+function renderHistory(){
+ historyList.innerHTML=history.length?history.map(h=>`<div class="card"><b>${esc(h.action)}</b><div class="meta">${esc(h.details)}<br>${new Date(h.time).toLocaleString('en-SA')}</div></div>`).join(''):`<div class="empty">No activity yet</div>`;
+}
+document.getElementById('search').addEventListener('input',render);
+if(!data.length){
+ data=[
+  {name:'Kymriah (Tisagenlecleucel)',batch:'KYM-DEMO-001',expiry:new Date(Date.now()+150*86400000).toISOString().slice(0,10),qty:1,price:1300000,location:'Cell Therapy Unit',notes:'Demo record — CAR-T cancer therapy'},
+  {name:'Long-Expiry Demo Medicine',batch:'B2026',expiry:new Date(Date.now()+420*86400000).toISOString().slice(0,10),qty:5,price:2500,location:'Shelf 3',notes:''}
+ ];save();
+}else render();
+
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>

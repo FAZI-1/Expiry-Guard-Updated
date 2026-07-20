@@ -1,0 +1,10 @@
+{
+  "name": "ExpiryGuard",
+  "short_name": "ExpiryGuard",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f6f8fb",
+  "theme_color": "#0f766e",
+  "lang": "en",
+  "dir": "ltr"
+}
